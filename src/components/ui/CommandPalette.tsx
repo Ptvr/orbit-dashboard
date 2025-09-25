@@ -1,37 +1,93 @@
 "use client";
-import { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
-export default function CommandPalette() {
-  const [open, setOpen] = useState(false);
+type Item = { label: string; action: () => void; group?: string };
+
+export default function CommandPalette({
+  open,
+  onClose,
+}: { open: boolean; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // focus à l’ouverture
   useEffect(() => {
+    if (open) {
+      setQ("");
+      setTimeout(() => inputRef.current?.focus(), 0);
+    }
+  }, [open]);
+
+  // ESC pour fermer
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault(); setOpen((o) => !o);
-      }
+      if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [open, onClose]);
+
+  // Tes commandes (ajoute ce que tu veux)
+  const items = useMemo<Item[]>(
+    () => [
+      { label: "New task", action: () => (window.location.href = "/tasks?new=1"), group: "Tasks" },
+      { label: "Go to Tasks", action: () => (window.location.href = "/tasks"), group: "Navigation" },
+      { label: "Go to Dashboard", action: () => (window.location.href = "/"), group: "Navigation" },
+      { label: "Filter: tag work", action: () => (window.location.href = "/tasks?tag=work"), group: "Shortcuts" },
+    ],
+    []
+  );
+
+  const filtered = useMemo(
+    () => items.filter((it) => it.label.toLowerCase().includes(q.toLowerCase())),
+    [items, q]
+  );
 
   if (!open) return null;
+
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center bg-black/40 p-4" onClick={() => setOpen(false)}>
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-white/70 p-2 backdrop-blur dark:bg-white/10" onClick={(e)=>e.stopPropagation()}>
-        <input autoFocus placeholder="Search or type a command…"
-          className="w-full rounded-xl border border-black/10 bg-white/90 px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/5" />
-        <div className="mt-2 grid gap-1">
-          {[
-            ["🏠","Go to Dashboard","/"],
-            ["✅","Go to Tasks","/tasks"],
-            ["📅","Go to Calendar","/calendar"],
-            ["🐙","Go to GitHub","/github"],
-            ["➕","New task","/tasks?new=1"],
-          ].map(([icon,label,href])=>(
-            <a key={href} href={href as string}
-               className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-white/80 dark:hover:bg-white/10">
-              <span aria-hidden>{icon}</span>{label}
-            </a>
-          ))}
+    <div
+      className="fixed inset-0 z-[200] bg-black/40 backdrop-blur-sm grid place-items-start pt-24"
+      onClick={onClose}
+      aria-modal
+      role="dialog"
+      aria-label="Command palette"
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl border surface shadow-xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b surface-soft px-3 py-2">
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Type a command…"
+            aria-label="Search command"
+            className="w-full bg-transparent outline-none text-sm py-1"
+          />
+          <kbd className="text-[10px] text-muted">ESC</kbd>
+        </div>
+
+        <div className="max-h-80 overflow-auto">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-6 text-muted text-sm">No results</div>
+          ) : (
+            <ul>
+              {filtered.map((it, i) => (
+                <li key={i}>
+                  <button
+                    onClick={() => { onClose(); setTimeout(it.action, 0); }}
+                    className="w-full text-left px-4 py-2 hover:brightness-110 flex items-center justify-between"
+                  >
+                    <span>{it.label}</span>
+                    {it.group && <span className="text-[10px] text-muted">{it.group}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>
